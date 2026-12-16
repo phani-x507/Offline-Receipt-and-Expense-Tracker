@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Receipt Tracker",
+    "slug": "offline-receipt-expense-tracker",
+    "scheme": "receipttracker",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "react-native-document-scanner-plugin",
+      "llama.rn",
+      "expo-sharing",
+      "expo-mlkit-ocr"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.receipttracker"
+    },
+    "android": {
+      "package": "com.example.receipttracker"
+    }
+  }
+}
