@@ -5,8 +5,9 @@
     "scheme": "receipttracker",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "plugins": [
+      "./plugins/withAndroidScannerFixes",
       "expo-router",
       "expo-sqlite",
       "react-native-document-scanner-plugin",
@@ -22,7 +23,22 @@
       "bundleIdentifier": "com.example.receipttracker"
     },
     "android": {
-      "package": "com.example.receipttracker"
+      "package": "com.example.receipttracker",
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
+    },
+    "backgroundColor": "#0B0D17",
+    "icon": "./assets/icon.png",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "4df191ba-6327-4960-96b3-3d887e96e06a"
+      }
     }
   }
 }

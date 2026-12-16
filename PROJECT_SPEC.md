@@ -163,7 +163,7 @@ SQLite via `expo-sqlite` (`openDatabaseSync`, `enableChangeListener: true`, WAL,
 | id | integer PK autoincrement | |
 | name | text not null unique | seeded default list |
 | color | text not null | hex color |
-| icon | text not null | emoji |
+| icon | text not null | seed emoji (legacy; UI renders Lucide vector icons by category name instead) |
 | created_at | integer not null | epoch ms default |
 
 Seeded categories: Groceries, Dining, Transport, Shopping, Bills & Utilities, Health,
@@ -229,7 +229,7 @@ Startup order (in `app/_layout.tsx`): run migrations → seed defaults idempoten
 
 ### 5.1 Capture & image storage (`app/scan.tsx`, `src/services/imageService.ts`, implemented)
 
-Implemented flow in `app/scan.tsx`: the Dashboard's "📷 Scan receipt" button opens the
+Implemented flow in `app/scan.tsx`: the Dashboard's "Scan receipt" button opens the
 scan screen, which immediately launches `DocumentScanner.scanDocument({ maxNumDocuments:
 1, croppedImageQuality: 90, responseType: ImageFilePath })`. States: opening camera →
 reading receipt (OCR) → success (router.replace to `/confirm` with `source=scan` and
@@ -447,26 +447,185 @@ primary extractor with heuristics as fallback):
 - The bill screen uses live queries: `expenseDetailQuery(id)` (expense joined with
   category) and `expenseItemsLiveQuery(expenseId)` (items in position order), so it
   refreshes automatically after an edit.
-- Receipt-style read-only UI: white paper card with header category icon, merchant,
-  date, category/source tags, dashed dividers, metadata rows (date, category, currency,
-  bill no.), an `ITEM / QTY / AMOUNT` table with monospace numeric columns, "Items
-  total", a non-blocking "Tax / tip / other" or "Discounts / adjustments" difference
-  row when items differ from the bill total, a prominent TOTAL row, receipt photo
-  preview when attached, and "— END OF BILL —" footer. No inputs are rendered in view
-  mode.
-- **Edit**: pill button `✎ Edit` in the navigation header (`headerRight`, accessibility
-  label "Edit bill") pushes `/confirm?id=…` (the existing edit form with Save changes).
-  Saving returns to the bill view, which updates live. Delete was removed from the
-  edit form.
-- **Delete**: `🗑️ Delete bill` button below the card inside the bill view shows an
-  Alert confirmation; on confirm it calls `deleteExpenseById` (transactional delete of
-  items + expense), `deleteReceiptImage` for the stored photo, and navigates back to
-  Expenses. Missing/deleted bills show a "Bill not found" state with a Back button.
+- Receipt-style read-only UI: dark elevated receipt card with a purple rim border,
+  header Lucide category icon badge, merchant, date, category/source tags with icons,
+  dashed dividers, metadata rows (date, category, currency, bill no.), an
+  `ITEM / QTY / AMOUNT` table with monospace numeric columns, "Items total", a
+  non-blocking "Tax / tip / other" or "Discounts / adjustments" difference row when
+  items differ from the bill total, a prominent TOTAL row, receipt photo preview when
+  attached, and "— END OF BILL —" footer. No inputs are rendered in view mode.
+- **Edit**: pill button with a Lucide pencil icon and "Edit" text in the navigation
+  header (`headerRight`, accessibility label "Edit bill") pushes `/confirm?id=…` (the
+  existing edit form with Save changes). Saving returns to the bill view, which updates
+  live. Delete was removed from the edit form.
+- **Delete**: pill button with a Lucide trash icon and "Delete bill" text below the
+  card inside the bill view shows an Alert confirmation; on confirm it calls
+  `deleteExpenseById` (transactional delete of items + expense),
+  `deleteReceiptImage` for the stored photo, and navigates back to Expenses.
+  Missing/deleted bills show a "Bill not found" state with a Back button.
 - Verified on emulator 2026-12-16: Expenses list shows 22 expenses with no delete
   buttons; opening ALDI shows the receipt bill with photo and header Edit; tapping
   Edit opens the populated form and Save changes returns to the refreshed bill;
   Delete bill shows the "Delete ALDI · USD 68.00? This cannot be undone." alert with
   Cancel/Delete (Cancel keeps the bill).
+
+### 5.7 Dark UI redesign & icon system (implemented, 2026-12-16)
+
+- Visual language follows `Reference UI/expense_tracker_design_system.md` and
+  `Reference UI/Reference UI Image.webp`: midnight canvas (`#0B0D17`), ambient purple/blue
+  glows (`AppBackground`), frosted cards (`rgba(255,255,255,0.05)`), gradients for the
+  hero spend card and primary CTAs (`expo-linear-gradient`), tabular numerals, and
+  `app.json` switched to `userInterfaceStyle: "dark"` + `backgroundColor: "#0B0D17"`.
+- All emoji/symbol icons across app screens were replaced with **Lucide** vector icons
+  (`lucide-react-native` + `react-native-svg`), including category icons driven by
+  `CategoryIcon` from category name. The seed `categories.icon` emoji values remain in
+  SQLite for backward compatibility but are no longer rendered.
+- Tabs use a floating pill navigation bar with a white active pill and a detached
+  gradient scan FAB (`app/(tabs)/_layout.tsx`, using the SDK 58 `BottomTabBarProps`
+  API `emitter` + `navigateToTab`). Each tab screen uses `useSafeAreaInsets` for top
+  spacing and bottom content padding so scrolling clears the floating nav.
+- The Dashboard matches `Reference UI Image.webp`: header row with avatar, centered
+  month-selector pill (with a "Back to current month" reset that appears only when
+  viewing another month) and a "…" button that opens Settings; hero spend text sits
+  directly on the canvas with a gradient progress bar (selected month vs the peak of
+  the trailing 6 months) and a trend badge; **Scan receipt** (gradient, camera icon)
+  and **Add expense manually** (outlined) buttons sit below the hero. The category
+  card is opaque with a thick donut chart (segment gaps drawn via per-slice strokes)
+  and dot + icon legend rows. The donut itself is a custom `CategoryDonut`
+  (`react-native-svg`): thick rounded gradient segments with clean gaps, a dot fallback
+  for very thin slices, single-category full ring support and centered total. Trend and
+  Top merchants sections are unchanged below.
+  Functionality, queries, validation and routes are otherwise untouched. Expenses
+  keeps its manual-add FAB above the floating nav; the filter sheet, confirm/edit
+  form, scan status screen and bill detail were restyled only.
+- **Swipe navigation (WhatsApp-style slide):** Dashboard and Expenses are wrapped in
+  `SwipeTabView` (`src/components/SwipeTabView.tsx`, built on `PanResponder` +
+  `Animated`, no extra native dependencies). Dragging horizontally moves the page with
+  the finger (rubber-banded after 55% width); releasing past 22% width or with a fast
+  fling slides the outgoing page off and slides the incoming page in from the opposite
+  edge via a shared animated offset. Vertical scrolling, taps and tab-bar navigation
+  keep working unchanged; swiping left from Dashboard focuses `/expenses` and swiping
+  right from Expenses focuses `/`.
+- Verified on the emulator (2026-12-16): all six screens + filter modal render in the
+  dark theme; tab switching, scan FAB, top action buttons, bill back/Edit, Save expense
+  validation, and filter sheet all work; `expo-linear-gradient` linked after Android
+  debug rebuild; `npx tsc --noEmit` and `npx expo export --platform android` pass.
+
+### 5.10 Production Android scanner fix — R8 + camera permission (implemented, 2026-12-16)
+
+- **Reported symptom:** after building the app for production, scanning showed
+  "Scanner unavailable — Exception in HostFunction: java.lang.NullPointerException"
+  and Android never asked for camera permission.
+- **Root cause 1 — R8 minification:** Production release builds set
+  `android.enableMinifyInReleaseBuilds=true`. Reproduced with the EAS production APK on
+  an emulator and traced the NPE to ML Kit's `GmsDocumentScannerImpl` constructor
+  (`GmsDocumentScanning.getClient()` → internal `zztp.<init>` failed
+  `Objects.requireNonNull(SharedPrefManager)`): R8-minified/obfuscated ML Kit component
+  wiring left the document scanner's ML Kit component lookup incomplete. Debug builds
+  (no R8) worked.
+- **Root cause 2 — camera permission:** the scanner library's Expo config plugin only
+  edits iOS `NSCameraUsageDescription`; it never declared `android.permission.CAMERA`,
+  and the app never requested it at runtime.
+- **Fix — config plugin for EAS/CNG:** `plugins/withAndroidScannerFixes.js` (registered
+  first in `app.json` `expo.plugins`) uses `withAndroidManifest` to add
+  `<uses-permission android:name="android.permission.CAMERA"/>` and `withDangerousMod`
+  to append ML Kit / Firebase Components keep rules to `android/app/proguard-rules.pro`
+  during prebuild (the `android/` folder is gitignored, so EAS Builds regenerate it from
+  `app.json`). Keep rules:
+  `-keep class com.google.mlkit.** { *; }`,
+  `-keep class com.google.android.gms.internal.mlkit_vision_document_scanner.** { *; }`,
+  `-keep class com.google.android.gms.internal.mlkit_vision_common.** { *; }`,
+  `-keep class com.google.firebase.components.** { *; }`.
+  `app.json` also lists `"android.permission.CAMERA"` under `expo.android.permissions`;
+  the local (gitignored) `android/app/proguard-rules.pro` and `AndroidManifest.xml` were
+  updated to match for local builds.
+- **Fix — runtime permission flow (`app/scan.tsx`):** before calling
+  `DocumentScanner.scanDocument`, Android checks/requests `PermissionsAndroid.CAMERA`
+  with a rationale dialog. Denied or "never ask again" shows a **Camera permission
+  needed** state with **Allow camera** (re-request), **Open system settings**
+  (`Linking.openSettings()`), and **Enter manually instead** fallback. New status
+  `permission-denied` keeps the same dark UI; all other scan states unchanged.
+- **Verified (2026-12-16):** reproduced the NPE with the existing EAS production APK on
+  the API 37 emulator. A local x86_64 release build with R8 + keep rules + permission
+  flow showed the Android camera permission dialog ("Allow Receipt Tracker to take
+  pictures and record video?"); after **While using the app**, the Google ML Kit document
+  scanner camera UI opened with no NPE/error. A temp `expo prebuild --platform android`
+  run confirmed generated manifest contains CAMERA (plus INTERNET etc.) and generated
+  `proguard-rules.pro` contains the keep rules. `npx tsc --noEmit` passes. The EAS
+  production APK must be rebuilt to include these changes.
+
+---
+
+### 5.9 Dashboard empty-state diagnosis fix (implemented, 2026-12-16)
+
+- **Reported symptom:** an expense saved on a physical ADB device did not appear on
+  the Dashboard. Pulling `files/SQLite/receipt-tracker.db` showed the data was stored
+  correctly (2 EUR expenses, 5 Nov 2026) — the dashboard was showing December 2026 in
+  the seeded default currency USD, while the expenses were EUR in November.
+- **First-currency adoption:** New settings key `currency_user_selected` (`src/db/seed.ts`).
+  The Dashboard's `currencyUsageQuery` + `currencyUserSelectedQuery` effect waits until
+  both live queries have loaded; if the user never explicitly picked a currency and the
+  default currency has zero expenses while exactly one other currency has expenses, it
+  calls `setDefaultCurrency(usedCurrency)` (non-user-initiated, does not set the marker).
+  Choosing a currency chip in Settings calls
+  `setDefaultCurrency(code, { userInitiated: true })`, which writes the marker **before**
+  changing the currency so auto-adoption can never race with an explicit choice.
+- **Earlier-activity card:** `latestEarlierMonthQuery(currency, range.start)` finds the
+  latest month with expenses in the displayed currency before the selected month. When
+  the selected month has 0 expenses and such a month exists, the Dashboard renders an
+  **Earlier expenses found** card (`History` icon, month label, count, total) that sets
+  `monthOffset` to jump directly to that month. This does not change any totals logic —
+  the dashboard remains month- and default-currency-scoped.
+- **Verified on the physical Android device (SM-X610) via ADB reverse Metro reload:**
+  dashboard adopted EUR automatically (hero EUR 0.00, hint "November 2026 · 2 expenses ·
+  EUR 4.00"); tapping the card navigated to November 2026 showing EUR 4.00, 2 expenses,
+  Shopping/Dining 50% each and the donut chart; explicitly selecting USD in Settings
+  stayed USD (no auto-revert) and selecting EUR restored it. `npx tsc --noEmit` passes.
+
+---
+
+### 5.8 Backup & restore, app icon, minor polish (implemented, 2026-12-16)
+
+- **Backup format:** Settings → **Backup & data** offers **Export data** and **Import data**
+  (`src/services/backupService.ts`). Export gathers `categories`, `expenses`,
+  `expense_items` and `settings` from SQLite into a JSON document
+  (`app: "offline-receipt-expense-tracker"`, `formatVersion: 1`, `exportedAt`,
+  `includesMedia: false`, `data`). Timestamps and integer minor units are stored
+  verbatim. Receipt image URIs are media and therefore stripped: every exported
+  expense has `receipt_image_uri: null`; photos and the ~1 GB GGUF model file are not
+  part of backups. The file is written to the cache directory and opened via the system
+  share sheet (`expo-sharing.shareAsync`, `application/json`).
+- **Import:** Uses the system file picker (`File.pickFileAsync`) and copies the picked
+  file into cache for reading. The JSON is validated strictly (app id, format version,
+  array shapes, per-field types, referenced category/expense ids, integer amounts) with
+  clear error alerts for invalid/wrong files or newer format versions. After an Alert
+  confirmation showing expense/item/category counts, `applyBackupImport` replaces all
+  rows inside one SQLite transaction (`expense_items` → `expenses` → `categories` →
+  `settings`, plus `sqlite_sequence` cleanup, then inserts categories → expenses →
+  items → settings with original ids), ensuring the backup is portable to any device.
+  Imported expenses intentionally have no receipt images; live queries refresh
+  automatically after the transaction.
+- **App icon:** `Reference UI/icon.png` copied to `assets/icon.png` and set as the Expo
+  `icon` in `app.json`. Since the repo contains a prebuilt `android/` project, launcher
+  resources were regenerated directly: legacy square/round `mipmap-*` webp icons are
+  full-bleed versions of the tile (rounded corners filled, removing the stray outside
+  decoration and transparent margin), and adaptive icon resources
+  (`mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml` with
+  `mipmap-*/ic_launcher_background.webp` at 108dp canvas sizes) make modern Android
+  launchers fill their icon shape cleanly. Requires an Android rebuild (`expo
+  run:android --no-bundler`) to update the installed launcher icon.
+- **Dashboard button alignment:** `actionButtonText` in `app/(tabs)/index.tsx` now sets
+  `includeFontPadding: false`, `lineHeight: 18` and `textAlignVertical: 'center'` so the
+  Lucide icons and labels in **Scan receipt** / **Add expense manually** share the same
+  vertical center.
+- Verified on the emulator (2026-12-16): export share sheet opens with the JSON backup;
+  exported file contains 8 categories, 22 expenses, 29 items, 2 settings and no image
+  URIs; after changing currency and deleting an expense (21 left), importing the backup
+  restored 22 expenses including the deleted bill, restored the EUR default currency and
+  showed the completion alert; launcher shows the new icon filling the circle; button
+  icon/text alignment confirmed via screenshot; `tsc --noEmit` and Android export pass.
+
+---
 
 ## 6. Analytics (Phase 2 — implemented)
 
@@ -545,11 +704,13 @@ were run. iOS native compilation still requires a Mac with Xcode.
 | `@react-native-ml-kit/text-recognition` | 2.0.0 | **Removed.** Legacy `NativeModules` + `ReactPackage`, untested on New Arch per React Native Directory; old Android `build.gradle` with AGP 3-era setup and 28.0.3 build-tools fallback. Not worth the New Arch risk. |
 | `react-native-document-scanner-plugin` | 2.0.4 | Compatible: codegen TurboModule (`NativeDocumentScannerSpec`), Expo config plugin adds iOS camera permission string, Android uses AGP 8.7+ and `play-services-mlkit-document-scanner:16.0.0`. Requires Google Play Services on Android for the scanner UI. |
 | `llama.rn` | 0.13.0 | TurboModule/codegen + Expo plugin; prebuild injected OpenCL native-library entries on Android and C++20 Podfile flags on iOS. Postinstall downloads prebuilt native artifacts (`android/src/main/jniLibs` arm64-v8a + x86_64, iOS `rnllama.xcframework`); npm 12 blocked it until approved — `allowScripts: { "llama.rn@0.13.0": true }` is saved in `package.json`. |
-| `expo-file-system` | ~58.0.18 | SDK-matched; used for model + receipt image storage, CSV. |
-| `expo-sharing` | ~58.0.24 | SDK-matched; share sheet for CSV. |
+| `expo-file-system` | ~58.0.18 | SDK-matched; used for model + receipt image storage, JSON backup export/import and (future) CSV. |
+| `expo-sharing` | ~58.0.24 | SDK-matched; share sheet for JSON backup export and (future) CSV. |
 | `react-native-svg` | 15.16.0 | SDK-matched; peer of gifted-charts. |
 | `react-native-gifted-charts` | 1.4.83 | Phase 2 charts; needs `expo-linear-gradient` or `react-native-linear-gradient` peer only for gradient features (install one before using gradients). |
-| `expo-system-ui` | ~58.0.7 | Added so `userInterfaceStyle: "light"` is applied on Android prebuild. |
+| `expo-system-ui` | ~58.0.7 | Applies `userInterfaceStyle: "dark"` + dark background on Android prebuild. |
+| `expo-linear-gradient` | ~58.0.4 | Gradient hero card, primary CTAs, floating scan FAB (rebuilt native debug APK on 2026-12-16). |
+| `lucide-react-native` | ^1.92.0 | Vector icons across all screens (uses `react-native-svg`). |
 
 Verification performed:
 - `npx expo-doctor` → **20/20 checks passed**.
@@ -695,6 +856,22 @@ Toolchain pins applied during verification:
   `ai_extraction_enabled = 0` in SQLite. With AI off, the REWE sample scan finished
   in seconds with only the heuristic draft (no LLM start/load). Toggling back On
   restored "On-device model · ready".
+- **Dark UI redesign verified on Android emulator (2026-12-16):** rebuilt the debug APK
+  with `npx expo run:android --no-bundler` to link `expo-linear-gradient`; verified
+  Dashboard (gradient hero, category donut with Lucide badges, top scan/manual buttons),
+  floating pill nav + detached scan FAB tab switching, Expenses list/search/chips/FAB,
+  Filter & sort sheet with category icons and segmented controls, Settings dark cards
+  and storage rows, dark receipt Bill view with header Edit/back, Confirm/Edit form with
+  gradient amount preview/category chips/remove X icons, Add manually form + Save
+  validation, and Scan cancelled status card. `tsc --noEmit` passes and Android export
+  bundles successfully.
+- **Backup, icon & alignment verification on Android emulator (2026-12-16):** verified
+  JSON export share sheet + file contents (all rows except media), import file picker,
+  confirmation summary, transactional restore of deleted expense/settings, and the
+  "Import complete" alert; verified the new launcher icon from `Reference UI/icon.png`
+  after rebuilding the debug APK (full-bleed adaptive + round resources), and verified
+  Dashboard action button icon/text vertical alignment in a screenshot. `tsc --noEmit`
+  and Android export pass.
 - **Phase 4 native/AI verification on Android emulator (2026-12-16):** downloaded the
   1,117,320,736-byte model on host (SHA-256 matched pinned hash), pushed it into
   emulator app storage (`files/models/qwen2.5-1.5b-instruct-q4_k_m.gguf`), confirmed

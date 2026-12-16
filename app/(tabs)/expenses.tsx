@@ -1,5 +1,18 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  ArrowUpDown,
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  ReceiptText,
+  ScanLine,
+  Search,
+  SearchX,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
   FlatList,
@@ -9,14 +22,26 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppBackground } from '@/components/AppBackground';
+import { CategoryIcon } from '@/components/CategoryIcon';
 import { ExpenseFilterModal } from '@/components/ExpenseFilterModal';
+import { SwipeTabView } from '@/components/SwipeTabView';
 import {
   categoriesQuery,
   expensesFilteredListQuery,
   filterStoresQuery,
 } from '@/db/queries';
-import { colors, radius, spacing } from '@/theme';
+import {
+  categorySolidTint,
+  colors,
+  getCategoryColor,
+  gradients,
+  radius,
+  spacing,
+  tabularNumbers,
+} from '@/theme';
 import {
   DEFAULT_EXPENSE_FILTERS,
   countActiveFilters,
@@ -34,6 +59,7 @@ interface ActiveChip {
 
 export default function ExpensesScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<ExpenseFilters>(DEFAULT_EXPENSE_FILTERS);
   const [filtersVisible, setFiltersVisible] = useState(false);
@@ -179,8 +205,14 @@ export default function ExpensesScreen() {
 
   return (
     <View style={styles.screen}>
+      <AppBackground />
+      <SwipeTabView swipeRightTo="/">
+        <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+        <Text style={styles.pageTitle}>Expenses</Text>
+      </View>
       <View style={styles.searchRow}>
         <View style={styles.searchBox}>
+          <Search size={17} color={colors.muted} strokeWidth={2} />
           <TextInput
             style={styles.searchInput}
             value={search}
@@ -197,7 +229,7 @@ export default function ExpensesScreen() {
               style={styles.clearSearchButton}
               accessibilityLabel="Clear search"
             >
-              <Text style={styles.clearSearchText}>✕</Text>
+              <X size={16} color={colors.muted} strokeWidth={2.2} />
             </Pressable>
           )}
         </View>
@@ -210,6 +242,11 @@ export default function ExpensesScreen() {
           onPress={() => setFiltersVisible(true)}
           accessibilityLabel="Open filters"
         >
+          <SlidersHorizontal
+            size={15}
+            color={activeFilterCount > 0 ? colors.text : colors.muted}
+            strokeWidth={2.2}
+          />
           <Text
             style={[
               styles.filterButtonText,
@@ -229,6 +266,7 @@ export default function ExpensesScreen() {
           rows.length === 0 && !isFiltering && styles.listContentEmpty,
         ]}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View>
             {filterChips.length > 0 && (
@@ -246,7 +284,7 @@ export default function ExpensesScreen() {
                     <Text style={styles.activeChipText} numberOfLines={1}>
                       {chip.label}
                     </Text>
-                    <Text style={styles.activeChipRemove}>✕</Text>
+                    <X size={12} color={colors.primary} strokeWidth={2.4} />
                   </Pressable>
                 ))}
                 {filterChips.length > 1 && (
@@ -270,7 +308,10 @@ export default function ExpensesScreen() {
                     {isFiltering ? ' found' : ''}
                   </Text>
                   {totalsText !== '' && (
-                    <Text style={styles.summaryTotal} numberOfLines={2}>
+                    <Text
+                      style={[styles.summaryTotal, tabularNumbers]}
+                      numberOfLines={2}
+                    >
                       {totalsText}
                     </Text>
                   )}
@@ -283,9 +324,9 @@ export default function ExpensesScreen() {
                   onPress={() => setFiltersVisible(true)}
                   accessibilityLabel="Change sort order"
                 >
-                  <Text style={styles.sortButtonText}>
-                    {sortLabel(filters.sort)} ▾
-                  </Text>
+                  <ArrowUpDown size={13} color={colors.muted} strokeWidth={2.2} />
+                  <Text style={styles.sortButtonText}>{sortLabel(filters.sort)}</Text>
+                  <ChevronDown size={13} color={colors.faint} strokeWidth={2.2} />
                 </Pressable>
               </View>
             )}
@@ -294,7 +335,9 @@ export default function ExpensesScreen() {
         ListEmptyComponent={
           isFiltering ? (
             <View style={styles.emptyWrap}>
-              <Text style={styles.emptyEmoji}>🔍</Text>
+              <View style={styles.emptyIconWrap}>
+                <SearchX size={28} color={colors.muted} strokeWidth={1.8} />
+              </View>
               <Text style={styles.emptyTitle}>No matching expenses</Text>
               <Text style={styles.emptyBody}>
                 Try removing a filter or changing your search.
@@ -313,7 +356,9 @@ export default function ExpensesScreen() {
             </View>
           ) : (
             <View style={styles.emptyWrap}>
-              <Text style={styles.emptyEmoji}>🧾</Text>
+              <View style={styles.emptyIconWrap}>
+                <ReceiptText size={28} color={colors.muted} strokeWidth={1.8} />
+              </View>
               <Text style={styles.emptyTitle}>No expenses yet</Text>
               <Text style={styles.emptyBody}>
                 Tap the + button to record or scan your first expense.
@@ -328,49 +373,72 @@ export default function ExpensesScreen() {
             accessibilityLabel={`Open bill from ${item.merchant}`}
           >
             <View
-              style={[styles.categoryBadge, { backgroundColor: `${item.categoryColor}22` }]}
+              style={[
+                styles.categoryBadge,
+                { backgroundColor: categorySolidTint(item.categoryName, 0.15) },
+              ]}
             >
-              <Text style={styles.categoryEmoji}>{item.categoryIcon}</Text>
+              <CategoryIcon
+                name={item.categoryName}
+                size={19}
+                color={getCategoryColor(item.categoryName)}
+              />
             </View>
             <View style={styles.rowTextCol}>
               <Text style={styles.merchant} numberOfLines={1}>
                 {item.merchant}
               </Text>
-              <Text style={styles.rowSub} numberOfLines={1}>
-                {item.categoryName} · {formatDateHuman(item.date)}
-                {item.itemCount > 0
-                  ? ` · ${item.itemCount} ${item.itemCount === 1 ? 'item' : 'items'}`
-                  : ''}
-                {item.source === 'scan' ? ' · 📷' : ''}
-              </Text>
+              <View style={styles.rowSubRow}>
+                <Text style={styles.rowSub} numberOfLines={1}>
+                  {item.categoryName} · {formatDateHuman(item.date)}
+                  {item.itemCount > 0
+                    ? ` · ${item.itemCount} ${item.itemCount === 1 ? 'item' : 'items'}`
+                    : ''}
+                </Text>
+                {item.source === 'scan' && (
+                  <ScanLine size={11} color={colors.faint} strokeWidth={2.2} />
+                )}
+              </View>
             </View>
-            <Text style={styles.amount}>
+            <Text style={[styles.amount, tabularNumbers]}>
               {formatCents(item.totalCents, item.currency)}
             </Text>
-            <Text style={styles.chevron}>›</Text>
+            <ChevronRight size={17} color={colors.faint} strokeWidth={2} />
           </Pressable>
         )}
       />
 
       <Pressable
-        style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.fab,
+          { bottom: insets.bottom + 88 },
+          pressed && styles.pressed,
+        ]}
         onPress={() => router.push('/confirm')}
         accessibilityLabel="Add expense manually"
       >
-        <Text style={styles.fabText}>＋</Text>
+        <LinearGradient
+          colors={[...gradients.primary]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.fabGradient}
+        >
+          <Plus size={26} color={colors.text} strokeWidth={2.3} />
+        </LinearGradient>
       </Pressable>
 
-      {filtersVisible && (
-        <ExpenseFilterModal
-          search={search}
-          filters={filters}
-          onApply={(nextFilters) => {
-            setFilters(nextFilters);
-            setFiltersVisible(false);
-          }}
-          onClose={() => setFiltersVisible(false)}
-        />
-      )}
+        {filtersVisible && (
+          <ExpenseFilterModal
+            search={search}
+            filters={filters}
+            onApply={(nextFilters) => {
+              setFilters(nextFilters);
+              setFiltersVisible(false);
+            }}
+            onClose={() => setFiltersVisible(false)}
+          />
+        )}
+      </SwipeTabView>
     </View>
   );
 }
@@ -380,45 +448,54 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
+  header: {
+    paddingHorizontal: 20,
+  },
+  pageTitle: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
+    color: colors.text,
+    letterSpacing: -0.3,
+  },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 20,
     paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.md,
   },
   searchBox: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: spacing.sm + 2,
-    fontSize: 15,
-    color: colors.text,
-  },
-  clearSearchButton: {
-    paddingLeft: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  clearSearchText: {
-    fontSize: 14,
-    color: colors.muted,
-  },
-  filterButton: {
+    gap: spacing.sm,
     backgroundColor: colors.card,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
+  },
+  searchInput: {
+    flex: 1,
     paddingVertical: spacing.sm + 4,
+    fontSize: 14,
+    color: colors.text,
+  },
+  clearSearchButton: {
+    paddingVertical: spacing.xs,
+  },
+  filterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 5,
   },
   filterButtonActive: {
     backgroundColor: colors.primary,
@@ -433,8 +510,8 @@ const styles = StyleSheet.create({
     color: colors.onPrimary,
   },
   listContent: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: 110,
+    paddingHorizontal: 20,
+    paddingBottom: 170,
   },
   listContentEmpty: {
     flexGrow: 1,
@@ -449,32 +526,27 @@ const styles = StyleSheet.create({
   activeChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
     backgroundColor: colors.primarySoft,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     paddingLeft: spacing.sm + 2,
     paddingRight: spacing.sm,
-    paddingVertical: 5,
+    paddingVertical: 6,
     maxWidth: '100%',
   },
   activeChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.primary,
-    marginRight: 6,
+    color: '#C4B5FD',
     flexShrink: 1,
   },
-  activeChipRemove: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: colors.primary,
-  },
   clearAllChip: {
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
     paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 5,
+    paddingVertical: 6,
   },
   clearAllChipText: {
     fontSize: 12,
@@ -485,7 +557,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
   },
   summaryTextCol: {
     flex: 1,
@@ -497,18 +569,21 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   summaryTotal: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: colors.text,
     marginTop: 2,
   },
   sortButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.pill,
+    borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.sm + 2,
-    paddingVertical: spacing.xs + 3,
+    paddingVertical: spacing.xs + 4,
   },
   sortButtonText: {
     fontSize: 12,
@@ -518,28 +593,25 @@ const styles = StyleSheet.create({
   rowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    marginBottom: spacing.sm,
+    backgroundColor: colors.cardSolid,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderSolid,
+    marginBottom: spacing.sm + 2,
     paddingVertical: spacing.md,
     paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
+    paddingRight: spacing.sm + 2,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
   categoryBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
-  },
-  categoryEmoji: {
-    fontSize: 18,
   },
   rowTextCol: {
     flex: 1,
@@ -550,35 +622,42 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text,
   },
-  rowSub: {
-    fontSize: 12,
-    color: colors.muted,
+  rowSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     marginTop: 2,
   },
+  rowSub: {
+    flexShrink: 1,
+    fontSize: 12,
+    color: colors.muted,
+  },
   amount: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: colors.text,
-  },
-  chevron: {
-    fontSize: 20,
-    lineHeight: 22,
-    color: colors.faint,
-    marginLeft: spacing.xs,
+    marginRight: spacing.xs,
   },
   emptyWrap: {
     alignItems: 'center',
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.xl,
   },
-  emptyEmoji: {
-    fontSize: 34,
+  emptyIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.interactive,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.text,
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
   emptyBody: {
     fontSize: 13,
@@ -590,7 +669,7 @@ const styles = StyleSheet.create({
   clearFiltersButton: {
     marginTop: spacing.md,
     backgroundColor: colors.primary,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 3,
   },
@@ -601,24 +680,20 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    right: spacing.xl,
-    bottom: spacing.xl,
+    right: 20,
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: colors.primary,
+    overflow: 'hidden',
+    elevation: 8,
+    shadowColor: '#8B5CF6',
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  fabGradient: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  fabText: {
-    color: colors.onPrimary,
-    fontSize: 30,
-    lineHeight: 34,
-    fontWeight: '500',
   },
 });

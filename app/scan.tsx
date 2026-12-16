@@ -1,7 +1,21 @@
 import { Stack, useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  Camera,
+  CameraOff,
+  PencilLine,
+  RefreshCw,
+  ScanLine,
+  SearchX,
+  Settings,
+  TriangleAlert,
+} from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
+  PermissionsAndroid,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -22,10 +36,17 @@ import {
 } from '@/services/llmService';
 import { recognizeReceiptText } from '@/services/ocrService';
 import { extractReceiptDraft } from '@/services/receiptParser';
-import { colors, radius, spacing } from '@/theme';
+import { AppBackground } from '@/components/AppBackground';
+import { colors, gradients, radius, spacing } from '@/theme';
 import { centsToInput } from '@/utils/money';
 
-type ScanStatus = 'starting' | 'processing' | 'cancelled' | 'error' | 'ocr-failed';
+type ScanStatus =
+  | 'starting'
+  | 'processing'
+  | 'cancelled'
+  | 'error'
+  | 'ocr-failed'
+  | 'permission-denied';
 
 const OCR_PROCESSING_NOTE =
   'Running on-device OCR and sorting the receipt rows. Nothing leaves your phone.';
@@ -71,6 +92,33 @@ export default function ScanScreen() {
 
     try {
       setStatus('starting');
+      if (Platform.OS === 'android') {
+        const hasPermission = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.CAMERA,
+        );
+        if (!hasPermission) {
+          const result = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.CAMERA,
+            {
+              title: 'Allow camera access?',
+              message:
+                'Receipt Tracker uses the camera only to scan paper receipts. Photos and OCR stay on this device.',
+              buttonPositive: 'Allow',
+              buttonNegative: 'Not now',
+            },
+          );
+          if (result !== PermissionsAndroid.RESULTS.GRANTED) {
+            if (!mountedRef.current) return;
+            setStatus('permission-denied');
+            setMessage(
+              result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN
+                ? 'Camera access is blocked. Enable Camera for Receipt Tracker in system settings, then try again.'
+                : 'Camera access is needed to scan receipts. Allow camera permission to continue, or enter the expense manually.',
+            );
+            return;
+          }
+        }
+      }
       const response = await DocumentScanner.scanDocument({
         maxNumDocuments: 1,
         croppedImageQuality: 90,
@@ -203,13 +251,31 @@ export default function ScanScreen() {
     <>
       <Stack.Screen options={{ title: 'Scan receipt' }} />
       <View style={styles.screen}>
+        <AppBackground />
         <View style={styles.card}>
           {busy ? (
-            <ActivityIndicator size="large" color={colors.primary} />
+            <View style={styles.iconBadge}>
+              <ActivityIndicator size="large" color={colors.primary} />
+            </View>
           ) : (
-            <Text style={styles.emoji}>
-              {status === 'cancelled' ? '📷' : status === 'ocr-failed' ? '🔍' : '⚠️'}
-            </Text>
+            <View
+              style={[
+                styles.iconBadge,
+                (status === 'ocr-failed' || status === 'permission-denied') &&
+                  styles.iconBadgeWarning,
+                status === 'error' && styles.iconBadgeDanger,
+              ]}
+            >
+              {status === 'cancelled' ? (
+                <CameraOff size={32} color={colors.muted} strokeWidth={1.8} />
+              ) : status === 'ocr-failed' ? (
+                <SearchX size={32} color={colors.warning} strokeWidth={1.8} />
+              ) : status === 'permission-denied' ? (
+                <CameraOff size={32} color={colors.warning} strokeWidth={1.8} />
+              ) : (
+                <TriangleAlert size={32} color={colors.danger} strokeWidth={1.8} />
+              )}
+            </View>
           )}
 
           {status === 'starting' && (
@@ -247,6 +313,16 @@ export default function ScanScreen() {
             </>
           )}
 
+          {status === 'permission-denied' && (
+            <>
+              <Text style={styles.title}>Camera permission needed</Text>
+              <Text style={styles.body}>
+                {message ??
+                  'Allow camera access to scan a paper receipt on this device.'}
+              </Text>
+            </>
+          )}
+
           {status === 'ocr-failed' && (
             <>
               <Text style={styles.title}>Couldn&apos;t read the receipt</Text>
@@ -265,9 +341,18 @@ export default function ScanScreen() {
                 style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
                 onPress={usePhotoAndContinue}
               >
-                <Text style={styles.primaryButtonText}>
-                  Use photo &amp; enter manually
-                </Text>
+                <LinearGradient
+                  colors={[...gradients.primary]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={styles.primaryButtonContent}>
+                  <ScanLine size={18} color={colors.text} strokeWidth={2.2} />
+                  <Text style={styles.primaryButtonText}>
+                    Use photo &amp; enter manually
+                  </Text>
+                </View>
               </Pressable>
             )}
 
@@ -279,22 +364,55 @@ export default function ScanScreen() {
               ]}
               onPress={runScan}
             >
-              <Text
-                style={[
-                  styles.primaryButtonText,
-                  status === 'ocr-failed' && styles.secondaryButtonText,
-                ]}
-              >
-                {status === 'cancelled' || status === 'ocr-failed'
-                  ? 'Scan again'
-                  : 'Try again'}
-              </Text>
+              {status !== 'ocr-failed' && (
+                <LinearGradient
+                  colors={[...gradients.primary]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              )}
+              <View style={styles.primaryButtonContent}>
+                {status === 'ocr-failed' ? (
+                  <RefreshCw size={17} color={colors.text} strokeWidth={2.2} />
+                ) : (
+                  <Camera size={18} color={colors.text} strokeWidth={2.2} />
+                )}
+                <Text
+                  style={[
+                    styles.primaryButtonText,
+                    status === 'ocr-failed' && styles.secondaryButtonText,
+                  ]}
+                >
+                  {status === 'permission-denied'
+                    ? 'Allow camera'
+                    : status === 'cancelled' || status === 'ocr-failed'
+                      ? 'Scan again'
+                      : 'Try again'}
+                </Text>
+              </View>
             </Pressable>
+
+            {status === 'permission-denied' && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.linkButton,
+                  pressed && styles.pressed,
+                ]}
+                onPress={() => {
+                  Linking.openSettings().catch(() => {});
+                }}
+              >
+                <Settings size={15} color="#A78BFA" strokeWidth={2.2} />
+                <Text style={styles.linkButtonText}>Open system settings</Text>
+              </Pressable>
+            )}
 
             <Pressable
               style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
               onPress={goToManual}
             >
+              <PencilLine size={15} color="#A78BFA" strokeWidth={2.2} />
               <Text style={styles.linkButtonText}>Enter manually instead</Text>
             </Pressable>
           </View>
@@ -308,44 +426,63 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.bg,
-    padding: spacing.lg,
+    paddingHorizontal: 20,
     justifyContent: 'center',
   },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.xl,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: 32,
     alignItems: 'center',
   },
-  emoji: {
-    fontSize: 36,
+  iconBadge: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: spacing.sm,
   },
+  iconBadgeWarning: {
+    backgroundColor: colors.warningSoft,
+  },
+  iconBadgeDanger: {
+    backgroundColor: colors.dangerSoft,
+  },
   title: {
-    fontSize: 18,
+    fontSize: 20,
+    lineHeight: 26,
     fontWeight: '700',
     color: colors.text,
     marginTop: spacing.md,
     textAlign: 'center',
   },
   body: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.muted,
     textAlign: 'center',
-    lineHeight: 19,
-    marginTop: spacing.xs,
+    lineHeight: 20,
+    marginTop: spacing.xs + 2,
   },
   actions: {
     marginTop: spacing.xl,
   },
   primaryButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md + 2,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    marginBottom: spacing.sm + 2,
+  },
+  primaryButtonContent: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.sm,
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md + 3,
+    paddingHorizontal: spacing.lg,
   },
   primaryButtonText: {
     color: colors.onPrimary,
@@ -353,7 +490,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   secondaryButton: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.interactive,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -361,15 +498,18 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   linkButton: {
-    paddingVertical: spacing.md,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: spacing.md,
   },
   linkButtonText: {
-    color: colors.primary,
+    color: '#A78BFA',
     fontSize: 14,
     fontWeight: '700',
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.78,
   },
 });

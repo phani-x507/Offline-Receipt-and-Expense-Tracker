@@ -1,5 +1,14 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  CalendarDays,
+  CircleCheck,
+  Paperclip,
+  Plus,
+  TriangleAlert,
+  X,
+} from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,6 +24,10 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { AppBackground } from '@/components/AppBackground';
+import { CategoryIcon } from '@/components/CategoryIcon';
+import { GradientButton } from '@/components/GradientButton';
+
 import {
   categoriesQuery,
   createExpense,
@@ -28,7 +41,14 @@ import {
   updateExpense,
 } from '@/db/queries';
 import { deleteReceiptImage } from '@/services/imageService';
-import { colors, radius, spacing } from '@/theme';
+import {
+  colors,
+  getCategoryColor,
+  gradients,
+  radius,
+  spacing,
+  tabularNumbers,
+} from '@/theme';
 import type { ExpenseInput, ExpenseItemInput, ExpenseSource } from '@/types/expense';
 import { isValidISODate, todayISO } from '@/utils/dates';
 import {
@@ -450,12 +470,11 @@ export default function ConfirmExpenseScreen() {
           <Text style={styles.errorBody}>
             {loadError ?? 'It may have been deleted already.'}
           </Text>
-          <Pressable
-            style={({ pressed }) => [styles.primaryButton, styles.fullWidth, pressed && styles.pressed]}
+          <GradientButton
+            label="Go back"
             onPress={close}
-          >
-            <Text style={styles.primaryButtonText}>Go back</Text>
-          </Pressable>
+            style={styles.fullWidth}
+          />
         </View>
       </>
     );
@@ -502,6 +521,7 @@ export default function ConfirmExpenseScreen() {
         behavior="padding"
         keyboardVerticalOffset={90}
       >
+        <AppBackground />
         <ScrollView
           ref={scrollRef}
           style={styles.screen}
@@ -510,10 +530,17 @@ export default function ConfirmExpenseScreen() {
           showsVerticalScrollIndicator={false}
         >
           {previewAmount && (
-            <View style={styles.amountPreview}>
+            <LinearGradient
+              colors={[...gradients.hero]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.amountPreview}
+            >
               <Text style={styles.amountPreviewLabel}>Amount</Text>
-              <Text style={styles.amountPreviewValue}>{previewAmount}</Text>
-            </View>
+              <Text style={[styles.amountPreviewValue, tabularNumbers]}>
+                {previewAmount}
+              </Text>
+            </LinearGradient>
           )}
 
           <Text style={styles.label}>Merchant</Text>
@@ -600,6 +627,7 @@ export default function ConfirmExpenseScreen() {
               style={({ pressed }) => [styles.todayButton, pressed && styles.pressed]}
               onPress={() => setDate(todayISO())}
             >
+              <CalendarDays size={15} color="#C4B5FD" strokeWidth={2.2} />
               <Text style={styles.todayButtonText}>Today</Text>
             </Pressable>
           </View>
@@ -632,6 +660,7 @@ export default function ConfirmExpenseScreen() {
           <View style={styles.chipWrap}>
             {categories.map((category) => {
               const selected = category.id === categoryId;
+              const accent = getCategoryColor(category.name);
               return (
                 <Pressable
                   key={category.id}
@@ -639,15 +668,20 @@ export default function ConfirmExpenseScreen() {
                   style={({ pressed }) => [
                     styles.categoryChip,
                     selected && {
-                      backgroundColor: category.color,
-                      borderColor: category.color,
+                      backgroundColor: accent,
+                      borderColor: accent,
                     },
                     pressed && styles.pressed,
                   ]}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                 >
-                  <Text style={styles.categoryChipIcon}>{category.icon}</Text>
+                  <CategoryIcon
+                    name={category.name}
+                    size={15}
+                    color={selected ? colors.text : accent}
+                    strokeWidth={2.2}
+                  />
                   <Text
                     style={[
                       styles.categoryChipText,
@@ -664,7 +698,7 @@ export default function ConfirmExpenseScreen() {
           <Text style={styles.label}>Items on this bill</Text>
           <Text style={styles.itemsHint}>
             {items.length > 0
-              ? `${items.length} ${items.length === 1 ? 'item' : 'items'} recorded · tap ✕ to remove`
+              ? `${items.length} ${items.length === 1 ? 'item' : 'items'} recorded · use the remove button to delete`
               : 'Optional — add each product bought to keep a detailed breakdown behind this bill.'}
           </Text>
 
@@ -701,7 +735,8 @@ export default function ConfirmExpenseScreen() {
             ]}
             onPress={() => setItems((prev) => [...prev, createItemDraft()])}
           >
-            <Text style={styles.addItemButtonText}>＋ Add item</Text>
+            <Plus size={16} color="#C4B5FD" strokeWidth={2.4} />
+            <Text style={styles.addItemButtonText}>Add item</Text>
           </Pressable>
 
           {items.length > 0 && itemRowsComplete && (
@@ -729,7 +764,10 @@ export default function ConfirmExpenseScreen() {
 
           {receiptImageUri && (
             <View style={styles.receiptPreviewWrap}>
-              <Text style={styles.receiptPreviewLabel}>📎 Receipt photo</Text>
+              <View style={styles.receiptPreviewHeader}>
+                <Paperclip size={14} color={colors.muted} strokeWidth={2.2} />
+                <Text style={styles.receiptPreviewLabel}>Receipt photo</Text>
+              </View>
               <Image
                 source={{ uri: receiptImageUri }}
                 style={styles.receiptPreview}
@@ -740,19 +778,12 @@ export default function ConfirmExpenseScreen() {
 
           {formError && <Text style={styles.formError}>{formError}</Text>}
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.primaryButton,
-              saving && styles.disabled,
-              pressed && styles.pressed,
-            ]}
+          <GradientButton
+            label={saving ? 'Saving…' : isEditing ? 'Save changes' : 'Save expense'}
             onPress={handleSave}
             disabled={saving}
-          >
-            <Text style={styles.primaryButtonText}>
-              {saving ? 'Saving…' : isEditing ? 'Save changes' : 'Save expense'}
-            </Text>
-          </Pressable>
+            style={styles.saveButton}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -877,7 +908,7 @@ function ItemEditorCard({
           hitSlop={6}
           accessibilityLabel={`Remove item ${index + 1}`}
         >
-          <Text style={styles.itemRemoveText}>✕</Text>
+          <X size={15} color={colors.danger} strokeWidth={2.4} />
         </Pressable>
       </View>
 
@@ -949,17 +980,33 @@ function ItemEditorCard({
             </Text>
           )}
           {comparison.isMoreExpensive ? (
-            <Text style={styles.priceWarnLine}>
-              ⚠ {Math.round(comparison.percentMore)}% more expensive than{' '}
-              {cheapest.merchant}
-              {comparison.sameStoreAsCheapest
-                ? ' (your previous best price)'
-                : ` (${unitPriceLabel(cheapest.unitCents)}/unit)`}
-            </Text>
+            <View style={styles.priceLineRow}>
+              <TriangleAlert
+                size={13}
+                color={colors.warning}
+                strokeWidth={2.2}
+                style={styles.priceLineIcon}
+              />
+              <Text style={styles.priceWarnLine}>
+                {Math.round(comparison.percentMore)}% more expensive than{' '}
+                {cheapest.merchant}
+                {comparison.sameStoreAsCheapest
+                  ? ' (your previous best price)'
+                  : ` (${unitPriceLabel(cheapest.unitCents)}/unit)`}
+              </Text>
+            </View>
           ) : comparison.currentUnitCents !== null &&
             (stores.length > 1 ||
               comparison.currentStoreKey !== cheapest.merchantKey) ? (
-            <Text style={styles.priceGoodLine}>✓ Best known price</Text>
+            <View style={styles.priceLineRow}>
+              <CircleCheck
+                size={13}
+                color={colors.success}
+                strokeWidth={2.2}
+                style={styles.priceLineIcon}
+              />
+              <Text style={styles.priceGoodLine}>Best known price</Text>
+            </View>
           ) : null}
         </View>
       )}
@@ -987,27 +1034,28 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   amountPreview: {
-    backgroundColor: colors.card,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.borderHighlight,
+    padding: 20,
     marginBottom: spacing.lg,
     alignItems: 'center',
+    overflow: 'hidden',
   },
   amountPreviewLabel: {
     fontSize: 12,
     fontWeight: '600',
     color: colors.muted,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.8,
   },
   amountPreviewValue: {
-    fontSize: 32,
-    fontWeight: '800',
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '700',
     color: colors.text,
     marginTop: spacing.xs,
-    letterSpacing: -0.5,
+    letterSpacing: -0.8,
   },
   label: {
     fontSize: 13,
@@ -1058,15 +1106,20 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   todayButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderHighlight,
+    borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 5,
   },
   todayButtonText: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.primary,
+    color: '#C4B5FD',
   },
   chipWrap: {
     flexDirection: 'row',
@@ -1096,16 +1149,13 @@ const styles = StyleSheet.create({
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     backgroundColor: colors.card,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-  },
-  categoryChipIcon: {
-    fontSize: 14,
-    marginRight: 5,
   },
   categoryChipText: {
     fontSize: 13,
@@ -1204,18 +1254,28 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: 15,
   },
+  priceLineRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 5,
+    marginTop: spacing.xs + 2,
+  },
+  priceLineIcon: {
+    marginTop: 1,
+  },
   priceWarnLine: {
+    flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: '#B45309',
-    marginTop: spacing.xs,
+    color: colors.warning,
     lineHeight: 17,
   },
   priceGoodLine: {
+    flex: 1,
     fontSize: 12,
     fontWeight: '600',
     color: colors.success,
-    marginTop: spacing.xs,
+    lineHeight: 17,
   },
   itemRemoveButton: {
     width: 36,
@@ -1225,11 +1285,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: spacing.sm,
-  },
-  itemRemoveText: {
-    color: colors.danger,
-    fontSize: 14,
-    fontWeight: '700',
   },
   itemBottomRow: {
     flexDirection: 'row',
@@ -1259,16 +1314,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   addItemButton: {
-    borderRadius: radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: colors.primary,
-    backgroundColor: '#EFF6FF',
+    borderColor: colors.borderHighlight,
+    backgroundColor: colors.card,
     paddingVertical: spacing.sm + 4,
-    alignItems: 'center',
   },
   addItemButtonText: {
-    color: colors.primary,
+    color: '#C4B5FD',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -1302,7 +1360,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   itemsSummaryNoteOver: {
-    color: '#B45309',
+    color: colors.warning,
   },
   receiptPreviewWrap: {
     marginTop: spacing.md,
@@ -1312,17 +1370,23 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.sm,
   },
+  receiptPreviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: spacing.xs + 2,
+    paddingHorizontal: spacing.xs,
+  },
   receiptPreviewLabel: {
     fontSize: 12,
     fontWeight: '700',
     color: colors.muted,
-    marginBottom: spacing.xs,
   },
   receiptPreview: {
     width: '100%',
     height: 160,
-    borderRadius: radius.sm,
-    backgroundColor: '#EEF0F3',
+    borderRadius: radius.md,
+    backgroundColor: colors.interactive,
   },
   formError: {
     marginTop: spacing.md,
@@ -1330,17 +1394,8 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontWeight: '600',
   },
-  primaryButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md + 2,
-    alignItems: 'center',
+  saveButton: {
     marginTop: spacing.xl,
-  },
-  primaryButtonText: {
-    color: colors.onPrimary,
-    fontSize: 16,
-    fontWeight: '700',
   },
   fullWidth: {
     alignSelf: 'stretch',

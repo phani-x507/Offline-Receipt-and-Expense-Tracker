@@ -15,6 +15,7 @@ export const DEFAULT_CATEGORIES = [
 ] as const;
 
 export const CURRENCY_SETTING_KEY = 'currency';
+export const CURRENCY_USER_SELECTED_SETTING_KEY = 'currency_user_selected';
 export const AI_EXTRACTION_SETTING_KEY = 'ai_extraction_enabled';
 
 /** Idempotent: safe to run on every launch. */

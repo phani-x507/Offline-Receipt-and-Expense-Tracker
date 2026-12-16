@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, like, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, like, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 import type { ExpenseInput, ExpenseItemDto, ExpenseItemInput } from '@/types/expense';
 import type { ExpenseFilters } from '@/types/filters';
@@ -10,6 +10,7 @@ import { categories, expenseItems, expenses, settings } from './schema';
 import {
   AI_EXTRACTION_SETTING_KEY,
   CURRENCY_SETTING_KEY,
+  CURRENCY_USER_SELECTED_SETTING_KEY,
   DEFAULT_CURRENCY,
 } from './seed';
 
@@ -432,11 +433,61 @@ export async function getDefaultCurrency(): Promise<string> {
   return rows[0]?.value ?? DEFAULT_CURRENCY;
 }
 
-export async function setDefaultCurrency(code: string): Promise<void> {
+export async function setDefaultCurrency(
+  code: string,
+  options?: { userInitiated?: boolean },
+): Promise<void> {
+  // Record an explicit user choice before changing the currency so the
+  // dashboard's first-currency auto-adoption can never race with this write.
+  if (options?.userInitiated) {
+    await db
+      .insert(settings)
+      .values({ key: CURRENCY_USER_SELECTED_SETTING_KEY, value: '1' })
+      .onConflictDoUpdate({
+        target: settings.key,
+        set: { value: '1' },
+      });
+  }
   await db
     .insert(settings)
     .values({ key: CURRENCY_SETTING_KEY, value: code })
     .onConflictDoUpdate({ target: settings.key, set: { value: code } });
+}
+
+/** Live setting row marking that the user picked a default currency explicitly. */
+export function currencyUserSelectedQuery() {
+  return db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, CURRENCY_USER_SELECTED_SETTING_KEY));
+}
+
+/** Per-currency expense counts across all time (used to adopt a first currency). */
+export function currencyUsageQuery() {
+  return db
+    .select({
+      currency: expenses.currency,
+      count: sql<number>`count(${expenses.id})`.mapWith(Number),
+      totalCents: sql<number>`coalesce(sum(${expenses.totalCents}), 0)`.mapWith(Number),
+    })
+    .from(expenses)
+    .groupBy(expenses.currency);
+}
+
+/** Latest month before `beforeDate` that has expenses in the given currency. */
+export function latestEarlierMonthQuery(currency: string, beforeDate: string) {
+  const month = sql<string>`substr(${expenses.date}, 1, 7)`;
+  return db
+    .select({
+      month,
+      count: sql<number>`count(${expenses.id})`.mapWith(Number),
+      totalCents: sql<number>`coalesce(sum(${expenses.totalCents}), 0)`.mapWith(Number),
+    })
+    .from(expenses)
+    .where(and(eq(expenses.currency, currency), lt(expenses.date, beforeDate)))
+    .groupBy(sql`substr(${expenses.date}, 1, 7)`)
+    .orderBy(desc(sql`substr(${expenses.date}, 1, 7)`))
+    .limit(1);
 }
 
 /** Whether the local AI model should be used for scanning (default: enabled). */

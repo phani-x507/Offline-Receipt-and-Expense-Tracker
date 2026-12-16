@@ -1,4 +1,6 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { LinearGradient } from 'expo-linear-gradient';
+import { X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -13,13 +15,20 @@ import {
   View,
 } from 'react-native';
 
+import { CategoryIcon } from '@/components/CategoryIcon';
 import {
   categoriesQuery,
   expensesFilteredListQuery,
   filterCurrenciesQuery,
   filterStoresQuery,
 } from '@/db/queries';
-import { colors, radius, spacing } from '@/theme';
+import {
+  colors,
+  getCategoryColor,
+  gradients,
+  radius,
+  spacing,
+} from '@/theme';
 import {
   DATE_RANGE_PRESETS,
   getDatePresetRange,
@@ -232,7 +241,7 @@ export function ExpenseFilterModal({ search, filters, onApply, onClose }: Props)
               hitSlop={8}
               accessibilityLabel="Close filters"
             >
-              <Text style={styles.closeButtonText}>✕</Text>
+              <X size={18} color={colors.text} strokeWidth={2.2} />
             </Pressable>
           </View>
 
@@ -394,6 +403,7 @@ export function ExpenseFilterModal({ search, filters, onApply, onClose }: Props)
             <View style={styles.chipWrap}>
               {categories.map((category) => {
                 const selected = draft.categoryIds.includes(category.id);
+                const accent = getCategoryColor(category.name);
                 return (
                   <Pressable
                     key={category.id}
@@ -401,15 +411,20 @@ export function ExpenseFilterModal({ search, filters, onApply, onClose }: Props)
                     style={({ pressed }) => [
                       styles.categoryChip,
                       selected && {
-                        backgroundColor: category.color,
-                        borderColor: category.color,
+                        backgroundColor: accent,
+                        borderColor: accent,
                       },
                       pressed && styles.pressed,
                     ]}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                   >
-                    <Text style={styles.categoryChipIcon}>{category.icon}</Text>
+                    <CategoryIcon
+                      name={category.name}
+                      size={15}
+                      color={selected ? colors.text : accent}
+                      strokeWidth={2.2}
+                    />
                     <Text
                       style={[
                         styles.categoryChipText,
@@ -585,8 +600,8 @@ export function ExpenseFilterModal({ search, filters, onApply, onClose }: Props)
                 onValueChange={(value) =>
                   setDraft((current) => ({ ...current, hasPhoto: value }))
                 }
-                trackColor={{ false: '#D1D5DB', true: '#93C5FD' }}
-                thumbColor={draft.hasPhoto ? colors.primary : '#FFFFFF'}
+                trackColor={{ false: 'rgba(255,255,255,0.16)', true: 'rgba(139,92,246,0.6)' }}
+                thumbColor={draft.hasPhoto ? colors.text : '#E5E7EB'}
                 accessibilityLabel="Only bills with receipt photo"
               />
             </View>
@@ -611,6 +626,12 @@ export function ExpenseFilterModal({ search, filters, onApply, onClose }: Props)
               ]}
               onPress={handleApply}
             >
+              <LinearGradient
+                colors={[...gradients.primary]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Text style={styles.applyButtonText}>
                 Show {previewCount} {previewCount === 1 ? 'result' : 'results'}
               </Text>
@@ -626,18 +647,21 @@ export function ExpenseFilterModal({ search, filters, onApply, onClose }: Props)
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: colors.overlay,
   },
   keyboardAvoid: {
     flex: 1,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: colors.bg,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: colors.bgElevated,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderColor: colors.border,
     maxHeight: '92%',
     paddingTop: spacing.md,
+    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
@@ -652,8 +676,8 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 19,
+    fontWeight: '700',
     color: colors.text,
   },
   subtitle: {
@@ -662,19 +686,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.interactive,
+    borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  closeButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
   },
   scroll: {
     flexGrow: 0,
@@ -685,10 +704,10 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     color: colors.text,
-    marginTop: spacing.lg,
+    marginTop: spacing.lg + 2,
     marginBottom: spacing.sm,
   },
   chipWrap: {
@@ -697,8 +716,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
+    backgroundColor: colors.interactive,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
@@ -741,9 +760,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   input: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.canvasInput,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
@@ -751,9 +770,9 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   searchInput: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.canvasInput,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -775,16 +794,13 @@ const styles = StyleSheet.create({
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
+    gap: 6,
+    backgroundColor: colors.interactive,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-  },
-  categoryChipIcon: {
-    fontSize: 14,
-    marginRight: 5,
   },
   categoryChipText: {
     fontSize: 13,
@@ -796,11 +812,11 @@ const styles = StyleSheet.create({
   },
   segmentRow: {
     flexDirection: 'row',
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: colors.interactive,
+    borderRadius: radius.pill,
+    borderWidth: 1,
     borderColor: colors.border,
-    padding: 3,
+    padding: 4,
     gap: 3,
   },
   segment: {
@@ -808,10 +824,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
   },
   segmentSelected: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.text,
   },
   segmentText: {
     fontSize: 12,
@@ -819,15 +835,15 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   segmentTextSelected: {
-    color: colors.onPrimary,
+    color: colors.onWhite,
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: spacing.lg,
-    backgroundColor: colors.card,
+    backgroundColor: colors.interactive,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
   },
@@ -861,15 +877,15 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
-    backgroundColor: colors.card,
+    backgroundColor: colors.bgElevated,
   },
   resetButton: {
     flex: 1,
     paddingVertical: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.card,
+    backgroundColor: colors.interactive,
     alignItems: 'center',
   },
   resetButtonText: {
@@ -880,7 +896,8 @@ const styles = StyleSheet.create({
   applyButton: {
     flex: 1.6,
     paddingVertical: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
     backgroundColor: colors.primary,
     alignItems: 'center',
   },
